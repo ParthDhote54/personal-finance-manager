@@ -43,7 +43,11 @@ The application is a modular monolith organized by feature: authentication, user
 
 A prior project benchmark reported **48.6 ms → 4.0 ms (12.2×)** on 100,000 transactions when replacing non-sargable date extraction predicates with indexed date ranges.
 
-**Public source status:** the current [TransactionRepository](src/main/java/com/personal/finance/manager/transaction/repository/TransactionRepository.java) still uses YEAR/MONTH predicates for monthly/yearly aggregation. The optimized benchmark should therefore be treated as a separate reported experiment, not a verified performance claim for this checkout. The optimized implementation and reproducible benchmark need to be published and validated before claiming this improvement for the public version.
+**Implementation in this revision:** monthly and yearly reports use half-open date ranges (`date >= startInclusive AND date < endExclusive`) with the existing composite index `(user_id, date)`. This preserves user scoping and avoids wrapping the indexed date column in extraction functions. Actual PostgreSQL planner decisions depend on the workload and statistics.
+
+[Reproducible PostgreSQL comparison](benchmarks/report-query.sql) generates 100,000 synthetic rows in an isolated temporary table, checks equality of monthly/yearly aggregates and displays both execution plans. Run it against a disposable PostgreSQL database using `psql -v ON_ERROR_STOP=1 -f benchmarks/report-query.sql`. It does not modify application tables.
+
+The historical 12.2× figure has not been reproduced for this revision. The script and regression tests must be run before claiming a newly measured speedup.
 
 ## REST API
 

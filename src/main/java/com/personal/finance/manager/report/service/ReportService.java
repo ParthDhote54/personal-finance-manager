@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,8 @@ public class ReportService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        List<Object[]> aggregates = transactionRepository.aggregateMonthlyTransactions(user, year, month);
+        LocalDate start = LocalDate.of(year, month, 1);
+        List<Object[]> aggregates = transactionRepository.aggregateTransactionsBetweenDates(user, start, start.plusMonths(1));
 
         Map<String, BigDecimal> totalIncome = new HashMap<>();
         Map<String, BigDecimal> totalExpenses = new HashMap<>();
@@ -80,7 +82,8 @@ public class ReportService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        List<Object[]> aggregates = transactionRepository.aggregateYearlyTransactions(user, year);
+        LocalDate start = LocalDate.of(year, 1, 1);
+        List<Object[]> aggregates = transactionRepository.aggregateTransactionsBetweenDates(user, start, start.plusYears(1));
 
         Map<String, BigDecimal> totalIncome = new HashMap<>();
         Map<String, BigDecimal> totalExpenses = new HashMap<>();

@@ -56,25 +56,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             @Param("endDate") LocalDate endDate);
 
     /**
-     * Aggregates monthly transaction totals grouped by category name and transaction type.
+     * Aggregates user-owned transactions over a half-open date range.
+     * Keeps the indexed date column unwrapped for range scans on idx_user_date.
      */
     @Query("SELECT t.category.name, t.type, SUM(t.amount) " +
            "FROM Transaction t " +
-           "WHERE t.user = :user AND YEAR(t.date) = :year AND MONTH(t.date) = :month " +
+           "WHERE t.user = :user AND t.date >= :startInclusive AND t.date < :endExclusive " +
            "GROUP BY t.category.name, t.type")
-    List<Object[]> aggregateMonthlyTransactions(
-            @Param("user") User user, 
-            @Param("year") int year, 
-            @Param("month") int month);
-
-    /**
-     * Aggregates yearly transaction totals grouped by category name and transaction type.
-     */
-    @Query("SELECT t.category.name, t.type, SUM(t.amount) " +
-           "FROM Transaction t " +
-           "WHERE t.user = :user AND YEAR(t.date) = :year " +
-           "GROUP BY t.category.name, t.type")
-    List<Object[]> aggregateYearlyTransactions(
-            @Param("user") User user, 
-            @Param("year") int year);
+    List<Object[]> aggregateTransactionsBetweenDates(
+            @Param("user") User user,
+            @Param("startInclusive") LocalDate startInclusive,
+            @Param("endExclusive") LocalDate endExclusive);
 }
