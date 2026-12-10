@@ -98,4 +98,51 @@ class TransactionRepositoryTest {
         assertThat(expenseTxns).hasSize(1);
         assertThat(expenseTxns.get(0).getType()).isEqualTo(TransactionType.EXPENSE);
     }
+
+    @Test
+    void aggregateTransactionsBetweenDates_includesLeapDayAndExcludesOtherUsersAndEndBoundary() {
+        User owner = User.builder().username("range-owner").password("password")
+                .fullName("Range Owner").build();
+        User other = User.builder().username("range-other").password("password")
+                .fullName("Range Other").build();
+        entityManager.persist(owner);
+        entityManager.persist(other);
+
+        Category ownerCategory = Category.builder().name("Range Salary")
+                .type(CategoryType.INCOME).user(owner).build();
+        Category otherCategory = Category.builder().name("Range Salary")
+                .type(CategoryType.INCOME).user(other).build();
+        entityManager.persist(ownerCategory);
+        entityManager.persist(otherCategory);
+
+        persistIncome(owner, ownerCategory, LocalDate.of(2024, 1, 31), "90.00");
+        persistIncome(owner, ownerCategory, LocalDate.of(2024, 2, 1), "10.00");
+        persistIncome(owner, ownerCategory, LocalDate.of(2024, 2, 29), "20.00");
+        persistIncome(owner, ownerCategory, LocalDate.of(2024, 3, 1), "80.00");
+        persistIncome(other, otherCategory, LocalDate.of(2024, 2, 15), "1000.00");
+        persistIncome(owner, ownerCategory, LocalDate.of(2024, 12, 31), "7.00");
+        persistIncome(owner, ownerCategory, LocalDate.of(2025, 1, 1), "500.00");
+        entityManager.flush();
+
+        List<Object[]> month = transactionRepository.aggregateTransactionsBetweenDates(
+                owner, LocalDate.of(2024, 2, 1), LocalDate.of(2024, 3, 1));
+        assertThat(month).hasSize(1);
+        assertThat(month.get(0)[0]).isEqualTo("Range Salary");
+        assertThat(month.get(0)[1]).isEqualTo(TransactionType.INCOME);
+        assertThat((BigDecimal) month.get(0)[2]).isEqualByComparingTo("30.00");
+
+        List<Object[]> year = transactionRepository.aggregateTransactionsBetweenDates(
+                owner, LocalDate.of(2024, 1, 1), LocalDate.of(2025, 1, 1));
+        assertThat(year).hasSize(1);
+        assertThat((BigDecimal) year.get(0)[2]).isEqualByComparingTo("207.00");
+
+        assertThat(transactionRepository.aggregateTransactionsBetweenDates(
+                owner, LocalDate.of(2023, 2, 1), LocalDate.of(2023, 3, 1))).isEmpty();
+    }
+
+    private void persistIncome(User user, Category category, LocalDate date, String amount) {
+        entityManager.persist(Transaction.builder()
+                .user(user).category(category).type(TransactionType.INCOME)
+                .date(date).amount(new BigDecimal(amount)).build());
+    }
 }

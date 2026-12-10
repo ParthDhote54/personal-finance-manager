@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -50,7 +51,7 @@ public class ReportServiceTest {
         queryResults.add(new Object[]{"Food", TransactionType.EXPENSE, new BigDecimal("300.00")});
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(transactionRepository.aggregateMonthlyTransactions(user, 2024, 1)).thenReturn(queryResults);
+        when(transactionRepository.aggregateTransactionsBetweenDates(user, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 2, 1))).thenReturn(queryResults);
 
         MonthlyReportResponse response = reportService.getMonthlyReport(1L, 2024, 1);
 
@@ -67,7 +68,7 @@ public class ReportServiceTest {
         user.setId(1L);
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(transactionRepository.aggregateMonthlyTransactions(user, 2024, 1))
+        when(transactionRepository.aggregateTransactionsBetweenDates(user, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 2, 1)))
                 .thenReturn(Collections.emptyList());
 
         MonthlyReportResponse response = reportService.getMonthlyReport(1L, 2024, 1);
@@ -87,12 +88,26 @@ public class ReportServiceTest {
         queryResults.add(new Object[]{"Rent", TransactionType.EXPENSE, new BigDecimal("14400.00")});
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(transactionRepository.aggregateYearlyTransactions(user, 2024)).thenReturn(queryResults);
+        when(transactionRepository.aggregateTransactionsBetweenDates(user, LocalDate.of(2024, 1, 1), LocalDate.of(2025, 1, 1))).thenReturn(queryResults);
 
         YearlyReportResponse response = reportService.getYearlyReport(1L, 2024);
 
         assertEquals(1, response.getTotalIncome().size());
         assertEquals(new BigDecimal("60000.00"), response.getTotalIncome().get("Salary"));
         assertEquals(new BigDecimal("45600.00"), response.getNetSavings());
+    }
+
+    @Test
+    public void testDecemberReportUsesNextYearExclusiveBoundary() {
+        User user = new User();
+        user.setId(1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(transactionRepository.aggregateTransactionsBetweenDates(
+                user, LocalDate.of(2024, 12, 1), LocalDate.of(2025, 1, 1)))
+                .thenReturn(Collections.singletonList(
+                        new Object[]{"Salary", TransactionType.INCOME, new BigDecimal("42.00")}));
+
+        MonthlyReportResponse response = reportService.getMonthlyReport(1L, 2024, 12);
+        assertEquals(new BigDecimal("42.00"), response.getNetSavings());
     }
 }
