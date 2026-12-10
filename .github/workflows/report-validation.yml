@@ -1,0 +1,58 @@
+name: Report query validation
+on:
+  push:
+    branches: [main, improve/indexed-report-ranges]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run Maven test suite
+        run: mvn -B test
+      - name: Preserve test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maven-test-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+
+  postgres-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL 16
+        run: |
+          docker run -d --name report-bench -e POSTGRES_PASSWORD=ci-local-only -e POSTGRES_DB=benchmark postgres:16
+          for i in $(seq 1 60); do
+            if docker exec report-bench pg_isready -U postgres -d benchmark; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Validate query equivalence and compare plans
+        shell: bash
+        run: |
+          set -o pipefail
+          docker exec -i report-bench psql -X -U postgres -d benchmark -v ON_ERROR_STOP=1 < benchmarks/report-query.sql 2>&1 | tee report-benchmark.txt
+      - name: Preserve benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgresql-report-benchmark
+          path: report-benchmark.txt
+          if-no-files-found: warn
+      - name: Remove disposable database
+        if: always()
+        run: docker rm -f report-bench || true
