@@ -11,12 +11,12 @@ A modular backend for tracking income and expenses, custom categories, savings g
 | Area | Result |
 | --- | --- |
 | API surface | Authentication, categories, transactions, savings goals and reports |
-| Automated validation | **36 tests** reported in the author's prior project evaluation |
+| Automated validation | **67 tests passed** — zero failures, errors or skips in hosted CI |
 | Shared default categories | **99.9% fewer duplicated default rows** in a recorded 1,000-user design comparison |
 | Monetary correctness | BigDecimal calculations |
 | Access control | Session authentication and user-scoped repository queries |
 
-The test count and category comparison are historical project results, not newly executed checks.
+The 67-test result comes from the [successful validation run](https://github.com/ParthDhote54/personal-finance-manager/actions/runs/48491856766) on the pre-merge commit `9acef3e`. The category comparison is a historical design experiment.
 
 ## Architecture
 
@@ -47,7 +47,16 @@ A prior project benchmark reported **48.6 ms → 4.0 ms (12.2×)** on 100,000 tr
 
 [Reproducible PostgreSQL comparison](benchmarks/report-query.sql) generates 100,000 synthetic rows in an isolated temporary table, checks equality of monthly/yearly aggregates and displays both execution plans. Run it against a disposable PostgreSQL database using `psql -v ON_ERROR_STOP=1 -f benchmarks/report-query.sql`. It does not modify application tables.
 
-The historical 12.2× figure has not been reproduced for this revision. The script and regression tests must be run before claiming a newly measured speedup.
+### Verified PostgreSQL 16 result
+
+[Hosted validation run](https://github.com/ParthDhote54/personal-finance-manager/actions/runs/48491856766) on 10 December 2026, pre-merge commit `9acef3e`. Both monthly and yearly aggregate equivalence checks passed.
+
+| Query | Extraction predicates | Indexed date range | Observed speedup |
+| --- | ---: | ---: | ---: |
+| Monthly | 2.664 ms | 0.112 ms | 23.8× |
+| Yearly | 3.054 ms | 0.777 ms | 3.9× |
+
+The monthly bitmap index scan returned 10,000 candidate rows before optimization and 80 after; the yearly scan returned 10,000 and 1,000 respectively. Both optimized plans included the date bounds in the composite index condition. These are single-run SQL execution times on a synthetic temporary table, not end-to-end API latency or a production guarantee. They are separate from the historical 12.2× measurement. Maven CI passed 67 tests with zero failures/errors/skips; its repository tests use H2, while the independent SQL comparison runs on PostgreSQL 16.
 
 ## REST API
 
